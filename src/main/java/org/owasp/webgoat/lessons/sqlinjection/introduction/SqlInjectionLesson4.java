@@ -40,6 +40,11 @@ public class SqlInjectionLesson4 implements AssignmentEndpoint {
   }
 
   protected AttackResult injectableQuery(String query) {
+    // Validate query to prevent arbitrary SQL injection
+    String normalizedQuery = query.trim();
+    if (!normalizedQuery.matches("(?i)^\\s*ALTER\\s+TABLE\\s+employees\\s+ADD\\s+(COLUMN\\s+)?phone\\s+.*$")) {
+      return failed(this).output("Invalid query. Only ALTER TABLE employees ADD COLUMN phone commands are allowed for this lesson.").build();
+    }
     try (Connection connection = dataSource.getConnection()) {
       try (Statement statement =
           connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY)) {
