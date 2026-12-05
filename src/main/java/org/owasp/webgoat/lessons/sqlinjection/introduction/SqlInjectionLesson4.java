@@ -35,21 +35,25 @@ public class SqlInjectionLesson4 implements AssignmentEndpoint {
 
   @PostMapping("/SqlInjection/attack4")
   @ResponseBody
-  public AttackResult completed(@RequestParam String query) {
-    return injectableQuery(query);
+  public AttackResult completed(@RequestParam String columnName, @RequestParam(defaultValue = "VARCHAR(20)") String columnType) {
+    return injectableQuery(columnName, columnType);
   }
 
-  protected AttackResult injectableQuery(String query) {
+  protected AttackResult injectableQuery(String columnName, String columnType) {
     try (Connection connection = dataSource.getConnection()) {
       try (Statement statement =
           connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY)) {
-        statement.executeUpdate(query);
+        if (!columnName.matches("^[a-zA-Z_][a-zA-Z0-9_]*$")) {
+          return failed(this).output("Invalid column name").build();
+        }
+        String sql = "ALTER TABLE employees ADD " + columnName + " " + columnType;
+        statement.executeUpdate(sql);
         connection.commit();
         ResultSet results = statement.executeQuery("SELECT phone from employees;");
         StringBuilder output = new StringBuilder();
         // user completes lesson if column phone exists
         if (results.first()) {
-          output.append("<span class='feedback-positive'>" + query + "</span>");
+          output.append("<span class='feedback-positive'>" + sql + "</span>");
           return success(this).output(output.toString()).build();
         } else {
           return failed(this).output(output.toString()).build();
