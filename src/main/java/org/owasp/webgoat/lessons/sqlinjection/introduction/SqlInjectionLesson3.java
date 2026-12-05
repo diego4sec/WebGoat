@@ -44,6 +44,10 @@ public class SqlInjectionLesson3 implements AssignmentEndpoint {
           connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY)) {
         Statement checkStatement =
             connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY);
+        // Validate query against allowlist before execution
+        if (!isValidLessonQuery(query)) {
+          return failed(this).output("Invalid query format for this lesson").build();
+        }
         statement.executeUpdate(query);
         ResultSet results =
             checkStatement.executeQuery("SELECT * FROM employees WHERE last_name='Barnett';");
@@ -64,5 +68,40 @@ public class SqlInjectionLesson3 implements AssignmentEndpoint {
     } catch (Exception e) {
       return failed(this).output(this.getClass().getName() + " : " + e.getMessage()).build();
     }
+  }
+
+  private boolean isValidLessonQuery(String query) {
+    if (query == null || query.trim().isEmpty()) {
+      return false;
+    }
+    
+    String normalizedQuery = query.trim().toUpperCase();
+    
+    // Must be an UPDATE statement targeting employees table
+    if (!normalizedQuery.matches("^UPDATE\\s+EMPLOYEES\\s+SET\\s+DEPARTMENT\\s*=\\s*'[^']*'\\s+WHERE\\s+.*")) {
+      return false;
+    }
+    
+    // Reject dangerous keywords and patterns
+    String[] dangerousKeywords = {"DROP", "DELETE", "INSERT", "UNION", "--", "/*", "*/"};
+    for (String keyword : dangerousKeywords) {
+      if (normalizedQuery.contains(keyword)) {
+        return false;
+      }
+    }
+    
+    // Reject multiple statements (semicolon not at the end)
+    int semicolonIndex = query.indexOf(';');
+    if (semicolonIndex != -1 && semicolonIndex < query.trim().length() - 1) {
+      return false;
+    }
+    
+    // Ensure only employees table is referenced
+    String queryWithoutEmployees = normalizedQuery.replaceFirst("EMPLOYEES", "");
+    if (queryWithoutEmployees.matches(".*\\b(FROM|JOIN|INTO|TABLE)\\s+\\w+.*")) {
+      return false;
+    }
+    
+    return true;
   }
 }
